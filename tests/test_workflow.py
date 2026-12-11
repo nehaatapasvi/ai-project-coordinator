@@ -206,6 +206,61 @@ class WorkflowTests(unittest.TestCase):
             app.validate_proposal(self.s,{'kind':'scope','record_id':1,'claim_ids':[{}],
                 'excerpt':'Tomorrow at 2 p.m. works.','explanation':'The customer requests a change to scope.'})
 
+    def test_every_next_action_contains_exact_message_and_citations(self):
+        for stage in range(3):
+            d=app.decision(self.s);n=d['next_action']
+            self.assertTrue(n['recipient']);self.assertTrue(n['draft']);self.assertTrue(n['cites']);self.assertTrue(d['cites'])
+            record=app.snapshot(self.s)['work_record']
+            self.assertTrue(record['status']['cites'])
+            for c in record['claims']: self.assertTrue(c['cites'])
+            for t in record['open_items']: self.assertTrue(t['cites'])
+            if stage==0: self.evidence()
+            if stage==1:
+                self.act('prepare_materials')
+                self.act('approve_materials',material_id=app.active_material(self.s)['id'],confirm=True)
+
+    def test_scope_drop_flags_slide_four_without_editing_wording(self):
+        before=self.s['materials'][0]['wording']
+        text='Aditi confirms: remove distinct visitor counting from tomorrow’s demo. Show only the after-hours alert.'
+        rid=self.record(text,'customer','Customer changes scope','Arun')
+        self.act('propose',proposal={'kind':'scope','record_id':rid,'claim_ids':['alert'],'excerpt':text,'explanation':'The customer explicitly removes visitor counting from this demo.'})
+        self.act('review_proposal',proposal_id=self.s['proposals'][-1]['id'],accept=True,customer_confirmed=True,note='Confirmed the customer explicitly changes the agreed scope.')
+        self.assertEqual(self.s['materials'][0]['wording'],before)
+        t=next(t for t in app.decision(self.s)['blockers'] if t['kind']=='materials')
+        self.assertIn('Slide 4',t['affected_materials'])
+        n=app.decision(self.s)['next_action']
+        self.assertEqual(n['recipient'],'Arun');self.assertIn('Slide 4',n['draft']);self.assertIn(rid,n['cites'])
+        self.assertFalse(app.decision(self.s)['eligible'])
+
+    def test_missing_clip_record_routes_to_mira(self):
+        text='Mira: the demo video clip is missing and unavailable for both requested behaviors.'
+        rid=self.record(text,'capture','Capture is missing','Mira')
+        self.act('propose','Mira',proposal={'kind':'capture','record_id':rid,'material_version':'','reference':'','excerpt':text,'explanation':'The current demo clip is explicitly reported as unavailable.'})
+        self.act('review_proposal','Mira',proposal_id=self.s['proposals'][-1]['id'],accept=True,note='Confirmed the current clip is not available for the demo.')
+        self.assertEqual(app.decision(self.s)['next_action']['recipient'],'Mira')
+        self.assertEqual(app.decision(self.s)['supported'],0)
+
+    def test_explicit_clip_observation_can_support_exact_behavior(self):
+        text='Mira observed northgate-r3.mp4 at 01:14: four volunteers crossed both cameras. Each person was counted only once. The distinct visitor count was four. Pass.'
+        rid=self.record(text,'capture','Mira verifies clip behavior','Mira')
+        self.act('propose','Mira',proposal={'kind':'evidence','record_id':rid,'claim_id':'visitors','finding':'supported','reference':'northgate-r3.mp4 at 01:14','material_version':'northgate-r3.mp4','excerpt':text,'explanation':'Direct observation verifies distinct counting across both cameras.'})
+        self.act('review_proposal','Mira',proposal_id=self.s['proposals'][-1]['id'],accept=True,exact=True,note='Checked the exact behavior and current clip version.')
+        self.assertEqual(app.decision(self.s)['supported'],2)
+
+    def test_video_ready_note_cannot_be_accepted_as_behavior_evidence(self):
+        text='Mira: northgate-r3.mp4 video edit is ready.'
+        rid=self.record(text,'capture','Edit complete','Mira')
+        with self.assertRaisesRegex(ValueError,'ready note'):
+            self.act('propose','Mira',proposal={'kind':'evidence','record_id':rid,'claim_id':'visitors','finding':'supported','reference':'northgate-r3.mp4','material_version':'northgate-r3.mp4','excerpt':text,'explanation':'This edit-ready note contains no actual behavior observation.'})
+        self.assertEqual(app.decision(self.s)['supported'],1)
+
+    def test_ambiguous_source_cannot_establish_support(self):
+        text='northgate-r3.mp4: looks like about four distinct visitors, maybe. Pass.'
+        rid=self.record(text)
+        with self.assertRaisesRegex(ValueError,'Ambiguous'):
+            self.act('propose','Dev',proposal={'kind':'evidence','record_id':rid,'claim_id':'visitors','finding':'supported','reference':'northgate-r3.mp4','material_version':'northgate-r3.mp4','excerpt':text,'explanation':'This report is explicitly uncertain about the measured count.'})
+        self.assertEqual(app.decision(self.s)['supported'],1)
+
 
 class StorageAndWorkerTests(unittest.TestCase):
     def setUp(self):

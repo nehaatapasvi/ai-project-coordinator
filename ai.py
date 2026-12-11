@@ -62,10 +62,12 @@ Dev tests and Mira capture. Scope changes require explicit customer confirmation
 are not behavior evidence. Four volunteers yielding eight tracks does NOT verify distinct cross-camera visitors;
 it also does not prove the feature fails. Do not claim to view a clip or execute a test.
 Interpret only records whose review_state is pending. Do not duplicate existing pending proposals.
-Propose evidence findings only from actual test results; a request, promise or sales assertion is not a test.
+Propose evidence findings only from actual test results or explicit observations of the exact behavior in a clip.
+A request, promise, sales assertion, or video-edit-ready note is not behavior evidence.
 Use exact verbatim excerpts copied from the record body. Cite only actual numeric IDs supplied.
 For evidence: claim_id, finding, reference (clip+timestamp or test ID), material_version, excerpt, explanation.
 For capture: claim_id (or empty for both), material_version as the exact new filename, reference and excerpt.
+If the source explicitly reports a clip missing/unavailable, leave material_version empty; this creates a capture gap for Mira.
 For materials: exact existing wording only, claim_ids explicitly covered; do not invent unseen deck contents.
 For scope: claim_ids listing the entire proposed scope, only if a customer record explicitly confirms a change.
 Unused strings must be empty and unused arrays empty. If context is ambiguous return no proposal and explain

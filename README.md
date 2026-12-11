@@ -33,6 +33,13 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The server binds to your lo
 
 Without an API key, you can still browse the case and manually prepare findings for review. Automatic AI analysis requires a configured provider.
 
+## Required outputs
+
+The application produces two outputs after each update:
+
+1. **Saved work record:** current customer scope, evidence for each promise, unresolved work, owners, and numbered source citations. Download it from the dashboard; the JSON includes a compact `work_record` section.
+2. **Next simulated action:** a recipient and exact message draft. Use **View exact next action** on the overview or **Review message** to inspect it. Work-record changes are recorded with their before/after values. Nothing is actually sent.
+
 ## Try the workflow
 
 1. Open **Goal overview**. The initial case has one of two customer promises verified: the after-hours alert is supported, while distinct visitor counting across cameras remains unverified.

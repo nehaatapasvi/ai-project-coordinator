@@ -115,6 +115,7 @@ def assessment(s, c):
     current = [e for e in relevant if e['id'] not in superseded and e['material_version'] == c['clip']]
     if not current:
         return {'finding': 'unverified', 'evidence_ids': [], 'source_ids': c['source_ids'],
+                'cites': sorted(set(c['source_ids'] + [5])),
                 'explanation': 'No reviewed evidence verifies this behavior for the current clip.'}
     outcomes = {e['finding'] for e in current}
     status = 'conflicting' if 'conflicting' in outcomes or ('supported' in outcomes and 'failed' in outcomes) else (
@@ -122,6 +123,7 @@ def assessment(s, c):
     decisive = [e for e in current if e['finding'] == status]
     return {'finding': status, 'evidence_ids': [e['id'] for e in current],
             'source_ids': sorted({e['record_id'] for e in current}),
+            'cites': sorted({e['record_id'] for e in current} | set(c['source_ids']) | {5}),
             'explanation': decisive[-1]['explanation'] if status != 'conflicting' else 'Reviewed evidence conflicts. Dev must resolve it before this claim can be supported.'}
 
 def active_material(s): return s['materials'][-1]
@@ -159,12 +161,15 @@ def reconcile(s):
         m = active_material(s)
         needed.append({'key': 'materials', 'title': 'Align proposed demo materials with confirmed scope', 'owner': 'Arun',
                        'kind': 'materials', 'reason': 'The full proposed presentation coverage has not been confirmed.' if not m['coverage_assessed'] else 'Proposed customer-facing wording needs Arun’s approval or scope alignment.',
-                       'resolution': 'An assessed materials snapshot covers exactly the current scope; changed wording is approved by Arun.', 'source_ids': [1, 2, 5]})
+                       'affected_materials': ['Slide 4'] if set(m['claim_ids']) - set(scope_ids(s)) else [],
+                       'resolution': 'An assessed materials snapshot covers exactly the current scope; changed wording is approved by Arun.',
+                       'source_ids': sorted({1, 2, 5} | set(m['source_ids']) | {i for c in s['claims'] for i in c['source_ids']})})
     keys = {n['key'] for n in needed}
     for task in s['tasks']:
         if task['key'] not in keys and task['status'] != 'resolved':
             task.update(status='resolved', resolved_at=now(), resolution_revision=s['revision'])
     for n in needed:
+        n['cites'] = n['source_ids']
         old = next((t for t in s['tasks'] if t['key'] == n['key']), None)
         dependency = f'clip:{n.get("claim_id")}'
         n['dependencies'] = [dependency] if n['kind']=='evidence' and dependency in keys else []
@@ -216,7 +221,24 @@ def decision(s):
         elif eligible:
             next_action = {'type': 'signoff', 'owner': 'Arun', 'title': 'Request Arun’s final sign-off',
                            'reason': 'Every in-scope claim has reviewed evidence and proposed materials reflect the scope. Final sign-off remains a human decision. [R1, R5]', 'source_ids': [1, 5]}
-    return {'status': status, 'supported': supported, 'total': len(scoped), 'coverage': round(100*supported/len(scoped)) if scoped else 0,
+    status_cites = sorted({1, 5} | {i for c in scoped for i in assessment(s, c)['cites']} |
+                         {i for t in blockers for i in t['source_ids']} | set(active_material(s)['source_ids']))
+    if next_action:
+        next_action['source_ids'] = sorted(set(next_action['source_ids']) |
+            ({i for c in s['claims'] for i in c['source_ids']} if next_action['type'] == 'materials' else set()))
+        next_action['cites'] = next_action['source_ids']
+        next_action.setdefault('recipient', next_action['owner'])
+        if 'draft' not in next_action:
+            if next_action['type'] == 'materials':
+                next_action['draft'] = ('Arun — Please review the proposed Northgate presentation against the current customer-confirmed scope. '
+                    'Current known wording: ' + active_material(s)['wording'] + '\nCurrent scope: ' +
+                    '; '.join(c['title'] for c in scoped) + '\nPlease approve any wording changes before they are used. '
+                    'Slide 4 must not promise a capability the customer has removed from scope.')
+            else:
+                next_action['draft'] = next_action['owner'] + ' — ' + next_action['title'] + '. ' + next_action['reason']
+            next_action['draft'] += ' ' + ' '.join('[R%d]' % i for i in next_action['source_ids'])
+    return {'status': status, 'cites': status_cites, 'status_cites': status_cites,
+            'supported': supported, 'total': len(scoped), 'coverage': round(100*supported/len(scoped)) if scoped else 0,
             'materials_ok': material_ok(s), 'eligible': eligible, 'signed': bool(signed), 'pending_records': len(pending),
             'blockers': blockers, 'next_action': next_action,
             'gates': [{'label': 'Exact-behavior evidence', 'passed': supported==len(scoped) and bool(scoped)},
@@ -226,7 +248,17 @@ def decision(s):
 
 def snapshot(s, role='Observer'):
     return {**s, 'role': role, 'ai': ai.public_config(), 'decision': decision(s),
-            'claim_assessments': {c['id']: assessment(s, c) for c in s['claims']}}
+            'claim_assessments': {c['id']: assessment(s, c) for c in s['claims']},
+            'work_record': work_record(s)}
+
+
+def work_record(s):
+    """The two required outputs, with provenance, for saving or downloading."""
+    d = decision(s)
+    return {'goal': s['goal'], 'revision': s['revision'],
+            'claims': [{**c, **assessment(s, c)} for c in s['claims']],
+            'open_items': d['blockers'], 'status': {'value': d['status'], 'cites': d['cites']},
+            'materials': active_material(s), 'next_action': d['next_action']}
 
 def validate_proposal(s, p):
     require(isinstance(p, dict), 'Invalid proposal.')
@@ -244,11 +276,21 @@ def validate_proposal(s, p):
     require(isinstance(p['claim_ids'], list) and all(isinstance(k,str) and k in ('alert','visitors') for k in p['claim_ids']) and len(p['claim_ids'])==len(set(p['claim_ids'])), 'Invalid scope coverage.')
     if p['kind'] in ('evidence', 'capture'):
         if p['kind']=='evidence' or p['claim_id']: claim(s, p['claim_id'])
-        require(p['material_version'] and p['material_version'] in r['text'], 'The material version must appear in the source record.')
-        require(p['reference'].strip(), 'Identify the relevant clip/timestamp or test reference.')
+        missing_capture = (p['kind']=='capture' and not p['material_version'] and
+                           re.search(r'\b(clip|reel|video)\b', r['text'], re.I) and
+                           re.search(r'\b(missing|unavailable|not available|not found|cannot locate)\b', r['text'], re.I))
+        if not missing_capture:
+            require(p['material_version'] and p['material_version'] in r['text'], 'The material version must appear in the source record.')
+            require(p['reference'].strip(), 'Identify the relevant clip/timestamp or test reference.')
     if p['kind']=='evidence':
-        require(r['kind']=='test', 'Only a test source can establish a behavior finding; sales assertions and requests are not test evidence.')
+        require(r['kind'] in ('test', 'capture'), 'Only a test source or observed clip can establish a behavior finding; sales assertions and requests are not evidence.')
         require(p['finding'] in ('supported', 'unverified', 'failed', 'conflicting'), 'Choose an evidence finding.')
+        if p['finding']=='supported':
+            require(not re.search(r'\b(maybe|looks like|approximately|not sure|did not verify|not verified)\b', p['excerpt'], re.I),
+                    'Ambiguous or explicitly unverified evidence cannot support a claim. Request a conclusive result.')
+            require(not re.search(r'\bready\b', p['excerpt'], re.I) or
+                    re.search(r'\b(pass|passed|observed|appeared|triggered|counted)\b', p['excerpt'], re.I),
+                    'A ready note is not evidence of the requested behavior. Provide an observed clip or test result.')
     if p['kind']=='capture': require(r['kind']=='capture', 'Capture changes require a capture source.')
     if p['kind']=='scope':
         require(r['kind']=='customer' and p['claim_ids'], 'Scope changes require explicit customer-confirmation evidence and a nonempty scope.')
@@ -272,6 +314,7 @@ def mutate(s, data, role):
     require(type(data.get('revision')) is int and data['revision']==s['revision'], 'This work record changed. Refresh and review the latest state before acting.')
     action = data.get('action')
     before = {'status': decision(s)['status'], 'scope': scope_ids(s), 'materials': active_material(s)['id'],
+              'material_wording': active_material(s)['wording'],
               'claims': {c['id']: assessment(s,c)['finding'] for c in s['claims']},
               'open_tasks': [t['key'] for t in s['tasks'] if t['status']!='resolved']}
     sources=[5]
@@ -290,7 +333,8 @@ def mutate(s, data, role):
     elif action=='review_proposal':
         p=next((p for p in s['proposals'] if p['id']==data.get('proposal_id')),None)
         require(p and p['state']=='pending','This proposal is no longer pending.')
-        owner={'evidence':'Dev','capture':'Mira','materials':'Arun','scope':'Arun'}[p['kind']]
+        source = next(r for r in s['records'] if r['id']==p['record_id'])
+        owner={'evidence': 'Mira' if source['kind']=='capture' else 'Dev', 'capture':'Mira','materials':'Arun','scope':'Arun'}[p['kind']]
         require(role==owner, f'{owner} must review this interpretation. Evidence/capture review ownership is a demo control; Arun’s wording and sign-off authority comes from R5.')
         note=str(data.get('note','')).strip()
         require(len(note)>=10,'Provide a review note explaining acceptance or rejection.')
@@ -394,9 +438,11 @@ def mutate(s, data, role):
     reconcile(s)
     s['analysis_requested']=True
     after={'status':decision(s)['status'],'scope':scope_ids(s),'materials':active_material(s)['id'],
+           'material_wording': active_material(s)['wording'],
            'claims':{c['id']:assessment(s,c)['finding'] for c in s['claims']},
            'open_tasks':[t['key'] for t in s['tasks'] if t['status']!='resolved']}
     log(s,role,event,{'before':before,'after':after},sources)
+    s['work_record'] = work_record(s)
     return s
 
 

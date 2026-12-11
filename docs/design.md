@@ -35,7 +35,11 @@ Model errors, refusals, and incomplete responses preserve accepted state and exp
 - The requesting manager is unnamed. Arun is identified as the final approver, not assumed to be that manager.
 - “Tomorrow at 2 p.m.” remains relative because the source records do not establish a calendar date or timezone.
 - Demo roles exercise server-side authorization but do not authenticate real people.
-- Behavioral evidence currently requires a test-type source, a named clip version, and a human exact-behavior confirmation. This is a conservative application constraint; the company rules permit relevant clip or test evidence more generally.
+- Behavioral evidence can come from a test or an explicit observation of the exact behavior in a clip. A named clip version, source quote, and human exact-behavior confirmation are required. Ready-only notes and explicitly ambiguous or unverified excerpts cannot establish support.
 - Scope changes can remove or restore the two starting claims when backed by explicit customer confirmation. New claims and revised success criteria require extending the claim model.
 - Messages are simulated. The application does not inspect clips, execute tests, or monitor external sources.
 - Automated UI checks use a DOM harness. Real-browser visual verification remains a separate manual check.
+
+## Focused conformance checks
+
+The regression suite checks the initial Northgate result, new evidence awaiting review, customer-confirmed scope changes, Slide 4 staying unchanged pending approval, missing clips routing to Mira, missing tests routing to Dev, explicit clip observations, ambiguous evidence, material-version changes, cited exports, and exact next-action drafts at every stage. No separate-reviewer or file-outbox requirement is imposed: those are not part of the original scenario.

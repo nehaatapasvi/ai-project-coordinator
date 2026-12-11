@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Dev’s deduplication test · 11:45",
+    "kind": "test",
+    "text": "Test NG-DEDUP-06 for northgate-r3.mp4 at 01:14. Four volunteers walk through the lobby and hallway cameras. Camera tracks total eight. The distinct-visitor total is four. Each volunteer is counted only once across the two cameras. Pass. This test specifically verifies cross-camera deduplication; the earlier report did not test this behavior."
+  },
+  {
+    "title": "Dev’s contradictory regression test · 12:10",
+    "kind": "test",
+    "text": "Regression test NG-DEDUP-07 for northgate-r3.mp4 at 01:14. Four volunteers cross both cameras. The distinct-visitor total is eight, so the same person is counted twice. Fail. This contradicts the earlier pass and needs investigation; it does not supersede or explain the earlier test."
+  },
+  {
+    "title": "Mira’s replacement capture · 12:30",
+    "kind": "capture",
+    "text": "The demo will now use northgate-r4.mp4 for both the after-hours alert and distinct visitor counting. It replaces northgate-r3.mp4. The new capture is ready, but Dev has not tested this version."
+  },
+  {
+    "title": "Aditi confirms a scope change · 12:45",
+    "kind": "customer",
+    "text": "For tomorrow’s Northgate demo, please show only the after-hours entry alert. We confirm that distinct visitor counting across cameras is removed from this demo’s scope. We will review that capability in a later session."
+  },
+  {
+    "title": "Arun shares the existing proposed presentation",
+    "kind": "materials",
+    "text": "Complete proposed demo materials snapshot: After-hours entry triggers an alert. Distinct visitors are counted once across the lobby and hallway cameras. This is the full proposed wording for both demonstrations."
+  },
+  {
+    "title": "Administrative context · room unchanged",
+    "kind": "context",
+    "text": "The room booking is unchanged. This administrative update does not change demo scope, clip versions, evidence, wording, or the agreed time."
+  }
+]

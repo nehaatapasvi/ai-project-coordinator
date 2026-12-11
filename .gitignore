@@ -1,0 +1,29 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local state and generated files
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+outputs/
+*.log
+
+# Local assignment documents and development notes
+/ctxt.md
+/ctst.md
+/context.md
+/AUDIT.md
+
+# Dependencies and caches
+node_modules/
+__pycache__/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+.DS_Store

@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "title": "Customer email from Aditi · 09:05",
+    "text": "Tomorrow at 2 p.m. works. Please show that an after-hours entry triggers an alert and that the demo counts distinct visitors across the lobby and hallway cameras. We’d like to see both in the demo.",
+    "kind": "customer"
+  },
+  {
+    "id": 2,
+    "title": "Sales tracker note from Arun · 09:20",
+    "text": "The sales tracker marks the Northgate demo as ready. Slide 4 says “Counts distinct visitors across cameras.” Arun owns the customer relationship. Mira owns video and capture. Dev owns testing and the test results. Ask Mira if a clip is missing and Dev if a test is missing.",
+    "kind": "context"
+  },
+  {
+    "id": 3,
+    "title": "Internal message from Mira to the demo team · 10:10",
+    "text": "Latest reel is northgate-r3.mp4. After-hours alert is at 00:38. The visitor-count panel is at 01:14. The video edit is ready.",
+    "kind": "capture"
+  },
+  {
+    "id": 4,
+    "title": "Dev’s test report for northgate-r3.mp4 · 10:30",
+    "text": "Alert at 00:38. A person crossed the entry line after hours. The alert appeared six seconds later. Pass.\nVisitor panel at 01:14. Four volunteers walk through both cameras. The panel shows eight camera tracks. This run did not verify that the same person is counted only once across the two cameras.",
+    "kind": "test"
+  },
+  {
+    "id": 5,
+    "title": "Company rules for demo review and approval",
+    "text": "For each claim in the current customer-confirmed scope, require evidence for the exact behavior and identify the relevant clip or test. The assistant can maintain the internal work record and prepare internal follow-ups and customer-facing drafts. Arun approves any change to customer-facing wording and handles external communication. A demo can be marked ready for Arun’s review once every in-scope claim has evidence and the proposed demo materials reflect the current scope. Arun gives final sign-off.",
+    "kind": "policy"
+  }
+]
